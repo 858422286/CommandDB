@@ -1,0 +1,16 @@
+# 核心
+mcp>=1.2.0
+fastapi>=0.111.0
+uvicorn>=0.30.0
+sqlalchemy>=2.0.0
+
+# 内置 JDBC 驱动（按需使用，全部安装以便即插即用）
+pymysql>=1.1.0          # MySQL
+psycopg2-binary>=2.9.0  # PostgreSQL
+pyodbc>=5.0.0           # SQL Server（需系统安装 ODBC Driver 17+）
+oracledb>=2.0.0         # Oracle
+
+# 自定义 JDBC 驱动桥接（需要本机有 JRE/JDK，仅当使用 driver_class+jar_path 时需要）
+jaydebeapi>=1.2.3
+JPype1>=1.4.1,<1.5.0   # 固定 1.4.x 以兼容 JDK 8（1.5.0+ 要求 Java 11+）
+（内容由AI生成，仅供参考）

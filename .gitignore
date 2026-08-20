@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# 运行时数据（含数据库连接密码，勿提交）
+data/
+*.log
+
+# 打包产物
+skills/dist/
+*.skill
+
+# 系统文件
+Thumbs.db
+.DS_Store

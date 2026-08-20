@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CommandDB - 连接管理</title>
+<style>
+  :root { --primary:#2563eb; --bg:#f5f7fb; --card:#fff; --border:#e5e7eb; --text:#1f2937; --muted:#6b7280; --danger:#dc2626; --ok:#16a34a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Segoe UI", "Microsoft YaHei", sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+  header h1 { font-size:20px; }
+  .badge { padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+  .badge-ro { background:#fee2e2; color:var(--danger); }
+  .badge-rw { background:#dcfce7; color:var(--ok); }
+  .badge-global-ro { background:#fef9c3; color:#a16207; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin-bottom:12px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; background:#fafafa; }
+  .mono { font-family:Consolas, monospace; font-size:12px; word-break:break-all; }
+  .actions { white-space:nowrap; }
+  .btn { display:inline-block; padding:6px 12px; border-radius:6px; border:1px solid var(--border); background:#fff; cursor:pointer; font-size:12px; color:var(--text); margin-right:6px; }
+  .btn:hover { border-color:var(--primary); color:var(--primary); }
+  .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .btn.danger { color:var(--danger); }
+  .btn.danger:hover { border-color:var(--danger); }
+  .btn.small { padding:3px 8px; font-size:12px; }
+  .form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
+  .form-grid label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .form-grid input, .form-grid select, .form-grid textarea { width:100%; padding:7px 9px; border:1px solid var(--border); border-radius:6px; font-size:13px; background:#fff; }
+  .form-grid textarea { resize:vertical; min-height:60px; font-family:Consolas, monospace; }
+  .full { grid-column:1 / -1; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  .check { display:flex; align-items:center; gap:6px; font-size:13px; }
+  .msg { padding:8px 12px; border-radius:6px; font-size:13px; margin-top:10px; display:none; }
+  .msg.ok { display:block; background:#dcfce7; color:var(--ok); }
+  .msg.err { display:block; background:#fee2e2; color:var(--danger); }
+  .empty { color:var(--muted); text-align:center; padding:24px; font-size:13px; }
+  .query-box { display:flex; gap:8px; }
+  .query-box textarea { flex:1; font-family:Consolas, monospace; font-size:12px; padding:8px; border:1px solid var(--border); border-radius:6px; min-height:70px; }
+  .query-result { margin-top:10px; font-size:12px; overflow:auto; max-height:280px; }
+  .query-result table { border:1px solid var(--border); }
+  .query-result td, .query-result th { font-family:Consolas, monospace; font-size:12px; padding:5px 8px; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; background:#f1f5f9; color:var(--muted); margin-right:4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>CommandDB · 连接管理</h1>
+  <span id="globalBadge" class="badge badge-ro" style="display:none">全局只读</span>
+  <span class="badge badge-rw" id="rwBadge" style="display:none">全局可写</span>
+</header>
+
+<div class="card">
+  <h2>新增 / 编辑连接</h2>
+  <div class="form-grid">
+    <div><label>连接名称 *</label><input id="f-name" placeholder="如：订单库-主"></div>
+    <div><label>驱动类型</label>
+      <select id="f-driver">
+        <option value="auto">auto（自动识别）</option>
+        <option value="mysql">MySQL</option>
+        <option value="postgresql">PostgreSQL</option>
+        <option value="sqlserver">SQL Server</option>
+        <option value="oracle">Oracle</option>
+        <option value="sqlite">SQLite</option>
+        <option value="custom">custom（自定义 JDBC 驱动）</option>
+      </select>
+    </div>
+    <div><label>用户名</label><input id="f-user" autocomplete="off"></div>
+    <div><label>密码</label><input id="f-pass" type="password" autocomplete="off"></div>
+    <div class="full"><label>JDBC URL / SQLAlchemy URL *</label><input id="f-url" placeholder="jdbc:mysql://127.0.0.1:3306/mydb?useSSL=false" class="mono"></div>
+    <div><label>自定义驱动类（driver_type=custom 时必填）</label><input id="f-class" placeholder="com.mysql.cj.jdbc.Driver" class="mono"></div>
+    <div><label>Jar 路径（多个用 ; 分隔）</label><input id="f-jar" placeholder="D:\drivers\mysql-connector-j-8.0.33.jar" class="mono"></div>
+    <div><label>备注</label><input id="f-remark" placeholder="用途说明"></div>
+  </div>
+  <div class="row">
+    <label class="check"><input type="checkbox" id="f-readonly" checked> 只读连接（禁止写操作）</label>
+    <button class="btn primary" onclick="save()">保存</button>
+    <button class="btn" onclick="resetForm()">清空</button>
+    <span id="editId" style="display:none"></span>
+  </div>
+  <div id="formMsg" class="msg"></div>
+</div>
+
+<div class="card">
+  <h2>连接列表</h2>
+  <table>
+    <thead><tr>
+      <th>名称</th><th>类型</th><th>JDBC URL</th><th>只读</th><th>备注</th><th style="width:190px">操作</th>
+    </tr></thead>
+    <tbody id="connBody"></tbody>
+  </table>
+  <div id="emptyTip" class="empty">暂无连接记录，请在上方添加。</div>
+</div>
+
+<div class="card" id="queryCard" style="display:none">
+  <h2>调试查询 <span id="queryConnName" style="color:var(--muted);font-size:12px"></span></h2>
+  <div class="query-box">
+    <textarea id="q-sql" placeholder="SELECT * FROM t LIMIT 50"></textarea>
+    <button class="btn primary" onclick="runQuery()">执行</button>
+  </div>
+  <div id="q-result" class="query-result"></div>
+  <div id="qMsg" class="msg"></div>
+</div>
+
+<script>
+let config = { readonly: false };
+const $ = id => document.getElementById(id);
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.detail || res.statusText); }
+  return res.json();
+}
+
+async function loadConfig() {
+  try { config = await api('/api/config'); renderBadge(); } catch (e) {}
+}
+function renderBadge() {
+  $('globalBadge').style.display = config.readonly ? '' : 'none';
+  $('rwBadge').style.display = config.readonly ? 'none' : '';
+}
+
+async function loadList() {
+  const list = await api('/api/connections');
+  const body = $('connBody');
+  body.innerHTML = '';
+  $('emptyTip').style.display = list.length ? 'none' : '';
+  for (const c of list) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><b>${esc(c.name)}</b></td>
+      <td><span class="tag">${esc(c.driver_type)}</span></td>
+      <td class="mono">${esc(c.jdbc_url)}</td>
+      <td>${c.readonly ? '<span class="badge badge-ro">只读</span>' : '<span class="badge badge-rw">可写</span>'}</td>
+      <td>${esc(c.remark || '')}</td>
+      <td class="actions">
+        <button class="btn small" onclick="edit('${c.id}')">编辑</button>
+        <button class="btn small" onclick="test('${c.id}')">测试</button>
+        <button class="btn small" onclick="openQuery('${c.id}', '${escAttr(c.name)}')">查询</button>
+        <button class="btn small danger" onclick="del('${c.id}')">删除</button>
+      </td>`;
+    body.appendChild(tr);
+  }
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function escAttr(s) { return esc(s).replace(/"/g, '&quot;'); }
+
+function msg(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+function resetForm() {
+  ['f-name','f-user','f-pass','f-url','f-class','f-jar','f-remark'].forEach(id => $(id).value = '');
+  $('f-driver').value = 'auto'; $('f-readonly').checked = true; $('editId').style.display = 'none'; $('editId').textContent = '';
+  $('formMsg').className = 'msg';
+}
+
+async function save() {
+  const id = $('editId').textContent;
+  const body = {
+    name: $('f-name').value.trim(), jdbc_url: $('f-url').value.trim(),
+    driver_type: $('f-driver').value, username: $('f-user').value,
+    password: $('f-pass').value, readonly: $('f-readonly').checked,
+    driver_class: $('f-class').value.trim(), jar_path: $('f-jar').value.trim(),
+    remark: $('f-remark').value.trim(),
+  };
+  if (!body.name || !body.jdbc_url) return msg($('formMsg'), '名称与 JDBC URL 必填', false);
+  try {
+    if (id) { await api('/api/connections/' + id, { method: 'PUT', body: JSON.stringify(body) }); msg($('formMsg'), '已更新', true); }
+    else { await api('/api/connections', { method: 'POST', body: JSON.stringify(body) }); msg($('formMsg'), '已保存', true); }
+    resetForm(); loadList();
+  } catch (e) { msg($('formMsg'), e.message, false); }
+}
+
+function edit(id) {
+  api('/api/connections').then(list => {
+    const c = list.find(x => x.id === id); if (!c) return;
+    $('f-name').value = c.name; $('f-driver').value = c.driver_type;
+    $('f-user').value = c.username; $('f-pass').value = '';
+    $('f-url').value = c.jdbc_url; $('f-class').value = c.driver_class || '';
+    $('f-jar').value = c.jar_path || ''; $('f-remark').value = c.remark || '';
+    $('f-readonly').checked = !!c.readonly;
+    $('editId').textContent = id; $('editId').style.display = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+async function test(id) {
+  try { const r = await api(`/api/connections/${id}/test`, { method: 'POST' }); alert(r.ok ? '连接成功：' + r.message : '失败：' + r.message); }
+  catch (e) { alert('失败：' + e.message); }
+}
+
+async function del(id) {
+  if (!confirm('确认删除该连接记录？')) return;
+  try { await api('/api/connections/' + id, { method: 'DELETE' }); loadList(); } catch (e) { alert(e.message); }
+}
+
+function openQuery(id, name) {
+  $('queryCard').style.display = '';
+  $('queryConnName').textContent = '· ' + name + '（' + id + '）';
+  $('q-sql').value = 'SELECT 1'; $('q-result').innerHTML = '';
+  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+async function runQuery() {
+  const id = $('queryConnName').textContent.match(/（(.+)）/)[1];
+  const sql = $('q-sql').value.trim();
+  if (!sql) return;
+  try {
+    const r = await api(`/api/connections/${id}/query`, { method: 'POST', body: JSON.stringify({ sql, max_rows: config.max_rows || 200 }) });
+    if (!r.columns || !r.columns.length) { $('q-result').innerHTML = `<p>影响行数: ${r.rowcount ?? '未知'}</p>`; return; }
+    let html = '<table><thead><tr>' + r.columns.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+    for (const row of r.rows) html += '<tr>' + row.map(v => `<td>${esc(v === null ? 'NULL' : v)}</td>`).join('') + '</tr>';
+    html += '</tbody></table>';
+    if (r.truncated) html += '<p style="color:#a16207">结果超过上限已截断</p>';
+    $('q-result').innerHTML = html;
+  } catch (e) { $('q-result').innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; }
+}
+
+loadConfig(); loadList().catch(e => alert('加载失败：' + e.message));
+</script>
+</body>
+</html>
